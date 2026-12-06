@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "rootDir": "src",
+    "outDir": "dist",
+    "strict": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true
+  },
+  "files": [
+    "src/app.ts",
+    "src/server.ts",
+    "src/config/database.ts",
+    "src/modules/competencias/routes.ts",
+    "src/modules/dashboard/routes.ts",
+    "src/modules/dashboard/service.ts",
+    "src/modules/database/healthRoute.ts",
+    "src/modules/estabelecimentos/routes.ts",
+    "src/modules/localizacoes/routes.ts",
+    "src/modules/registros-mes/routes.ts",
+    "src/modules/shared/queryParams.ts",
+    "src/modules/tipos-unidade/routes.ts"
+  ],
+  "include": ["src/**/*.ts"]
+}

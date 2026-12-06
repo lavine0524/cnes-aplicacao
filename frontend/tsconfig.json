@@ -1,0 +1,42 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "files": [
+    "src/main.tsx",
+    "src/vite-env.d.ts",
+    "src/app/App.tsx",
+    "src/components/AppShell.tsx",
+    "src/components/ComparisonCharts.tsx",
+    "src/components/DashboardCharts.tsx",
+    "src/components/Icon.tsx",
+    "src/components/MetricPreview.tsx",
+    "src/components/ModuleScaffold.tsx",
+    "src/components/PageHeading.tsx",
+    "src/components/Sidebar.tsx",
+    "src/pages/ComparacaoPage.tsx",
+    "src/pages/DashboardPage.tsx",
+    "src/pages/EstabelecimentosPage.tsx",
+    "src/pages/RegistrosMensaisPage.tsx",
+    "src/services/api.ts",
+    "src/types/dashboard.ts",
+    "src/types/estabelecimento.ts",
+    "src/types/navigation.ts",
+    "src/types/registro-mes.ts"
+  ],
+  "include": ["src"]
+}
