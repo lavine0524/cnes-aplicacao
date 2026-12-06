@@ -370,3 +370,111 @@ a { color: inherit; text-decoration: none; }
   .results-count { font-size: 8px; }
   .pagination-bar { align-items: flex-start; flex-direction: column; justify-content: center; padding: 9px 0; }
 }
+
+/* Escala tipográfica ampliada para leitura confortável em todas as páginas. */
+:root {
+  --text-body: 15px;
+  --text-label: 14px;
+  --text-secondary: 13px;
+  --text-meta: 12px;
+  --text-section: 17px;
+}
+
+body { font-size: var(--text-body); }
+.brand-copy span,
+.sidebar-section-label,
+.sidebar-note span,
+.sidebar-footer,
+.topbar-context__overline,
+.environment-badge,
+.app-footer,
+.eyebrow,
+.stage-badge,
+.muted-label,
+.filter-preview__label,
+.filter-chip,
+.comparison-slot span,
+.comparison-slot small,
+.comparison-divider span,
+.comparison-selection-card__index,
+.comparison-state span,
+.table-empty-state span,
+.pagination-page,
+.results-count,
+.page-size-control,
+.page-size-control select,
+.municipio-code,
+.competence-value { font-size: var(--text-meta); }
+
+.nav-link__label,
+.sidebar-note strong,
+.dashboard-banner strong,
+.dashboard-banner span:not(.stage-badge),
+.metric-card__label,
+.dashboard-state strong,
+.dashboard-state span:not(.loading-spinner),
+.dashboard-chart-empty,
+.chart-placeholder p,
+.compact-placeholder,
+.empty-state h3,
+.empty-state p,
+.empty-state__footnote,
+.comparison-note,
+.comparison-limit-note,
+.comparison-data-panel > .comparison-note,
+.comparison-state strong,
+.filter-error,
+.filter-helper,
+.results-message,
+.table-empty-state strong { font-size: var(--text-secondary); }
+
+.nav-link__description,
+.panel-heading p,
+.comparison-data-table th,
+.comparison-data-table td { font-size: var(--text-meta); }
+.page-description,
+.metric-card__hint,
+.comparison-note,
+.comparison-data-panel > .comparison-note,
+.comparison-state span { line-height: 1.55; }
+.page-heading h1 { font-size: clamp(27px, 2.7vw, 34px); }
+.section-title-row h2 { font-size: var(--text-section); }
+.panel-heading h2 { font-size: 16px; }
+.comparison-selection-card strong { font-size: 17px; }
+.metric-card__label,
+.filter-field,
+.filter-field select,
+.filter-input-wrap input,
+.competencia-control label,
+.competencia-select-wrap select,
+.button { font-size: var(--text-label); }
+.page-description,
+.establishments-table td { font-size: var(--text-body); }
+.establishments-table th,
+.monthly-records-table th,
+.comparison-data-table thead th { font-size: var(--text-meta); }
+.establishments-table td,
+.monthly-records-table td,
+.comparison-data-table th,
+.comparison-data-table td { line-height: 1.45; }
+.cnes-value,
+.municipio-code { font-size: var(--text-meta); }
+.filter-field select,
+.filter-input-wrap,
+.page-size-control select { min-height: 42px; }
+.filter-input-wrap { height: 42px; }
+.button { min-height: 38px; }
+
+@media (max-width: 560px) {
+  .topbar-context__overline { font-size: 12px; }
+  .topbar-context strong { font-size: 14px; }
+  .page-heading h1 { font-size: 27px; }
+  .page-description { font-size: 14px; }
+  .metric-card__label { font-size: 14px; }
+  .metric-card__hint { font-size: 12px; }
+  .panel-heading h2 { font-size: 15px; }
+  .panel-heading p { font-size: 12px; }
+  .stage-badge { font-size: 12px; }
+  .app-footer { font-size: 12px; }
+  .results-count { font-size: 12px; }
+}

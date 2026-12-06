@@ -70,9 +70,9 @@ export function DashboardCharts({ byUf, byType }: { byUf: UfData; byType: TypeDa
             <ResponsiveContainer width="100%" height={chartHeight(ufData.length)}>
               <BarChart data={ufData} layout="vertical" margin={{ top: 10, right: 20, bottom: 8, left: 0 }}>
                 <CartesianGrid stroke="#edf2ef" strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} tick={{ fill: '#8b9a95', fontSize: 10 }} axisLine={false} tickLine={false} />
-                <YAxis type="category" dataKey="label" width={52} tick={{ fill: '#667a73', fontSize: 10 }} axisLine={false} tickLine={false} />
-                <Tooltip formatter={tooltipFormatter} cursor={{ fill: '#f3f8f5' }} />
+                <XAxis type="number" allowDecimals={false} tick={{ fill: '#8b9a95', fontSize: 12 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="label" width={52} tick={{ fill: '#667a73', fontSize: 12 }} axisLine={false} tickLine={false} />
+                <Tooltip formatter={tooltipFormatter} cursor={{ fill: '#f3f8f5' }} contentStyle={{ fontSize: 12 }} labelStyle={{ fontSize: 12 }} itemStyle={{ fontSize: 12 }} />
                 <Bar dataKey="quantidade" name="Estabelecimentos" fill="#278c70" radius={[0, 5, 5, 0]} maxBarSize={18} />
               </BarChart>
             </ResponsiveContainer>
@@ -86,9 +86,9 @@ export function DashboardCharts({ byUf, byType }: { byUf: UfData; byType: TypeDa
             <ResponsiveContainer width="100%" height={chartHeight(typeData.length)}>
               <BarChart data={typeData} layout="vertical" margin={{ top: 10, right: 18, bottom: 8, left: 0 }}>
                 <CartesianGrid stroke="#edf2ef" strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} tick={{ fill: '#8b9a95', fontSize: 10 }} axisLine={false} tickLine={false} />
-                <YAxis type="category" dataKey="label" width={158} tick={{ fill: '#667a73', fontSize: 9 }} tickFormatter={typeTickFormatter} axisLine={false} tickLine={false} />
-                <Tooltip formatter={tooltipFormatter} cursor={{ fill: '#f3f8f5' }} />
+                <XAxis type="number" allowDecimals={false} tick={{ fill: '#8b9a95', fontSize: 12 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="label" width={158} tick={{ fill: '#667a73', fontSize: 12 }} tickFormatter={typeTickFormatter} axisLine={false} tickLine={false} />
+                <Tooltip formatter={tooltipFormatter} cursor={{ fill: '#f3f8f5' }} contentStyle={{ fontSize: 12 }} labelStyle={{ fontSize: 12 }} itemStyle={{ fontSize: 12 }} />
                 <Bar dataKey="quantidade" name="Estabelecimentos" fill="#4f8cb4" radius={[0, 5, 5, 0]} maxBarSize={18} />
               </BarChart>
             </ResponsiveContainer>
