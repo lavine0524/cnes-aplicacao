@@ -6,6 +6,7 @@ import {
   isProductionCrudConfigurationValid,
   isRenderValidationPreviewConfigurationValid,
   normalizeAuthIssuer,
+  resolveDatabaseEnvironmentMode,
 } from './crudSecurityPolicy';
 
 // O fluxo local e o serviço Render iniciam com backend/ como diretório de trabalho.
@@ -17,40 +18,6 @@ export const localCrudEnabled = process.env.ENABLE_LOCAL_CNES_CRUD === 'true';
 const productionCrudRequested = process.env.ENABLE_PRODUCTION_CNES_CRUD === 'true';
 const validationPreviewCrudRequested = process.env.ENABLE_RENDER_PREVIEW_CNES_CRUD === 'true';
 const connectionString = process.env.DATABASE_URL;
-
-if (nodeEnv === 'production') {
-  if (localCrudEnabled) {
-    throw new Error('CRUD local recusado em produção.');
-  }
-  if (validationPreviewCrudRequested) {
-    if (productionCrudRequested) {
-      throw new Error('Preview de validação recusado: ENABLE_PRODUCTION_CNES_CRUD deve permanecer false.');
-    }
-    if (neonBranch !== 'validacao-crud-v2') {
-      throw new Error('Preview de validação recusado: NEON_BRANCH deve ser validacao-crud-v2.');
-    }
-  } else if (neonBranch !== 'dev-aplicacao') {
-    throw new Error('Conexão recusada: produção só pode usar a branch dev-aplicacao.');
-  }
-} else if (validationPreviewCrudRequested) {
-  throw new Error('Preview de validação recusado: ENABLE_RENDER_PREVIEW_CNES_CRUD só pode ser usado em produção no Render Preview autorizado.');
-} else if (localCrudEnabled) {
-  if (nodeEnv !== 'development') {
-    throw new Error('CRUD local recusado: NODE_ENV deve ser development.');
-  }
-  if (neonBranch !== 'validacao-crud-v2') {
-    throw new Error('CRUD local recusado: NEON_BRANCH deve ser validacao-crud-v2.');
-  }
-  if ((process.env.HOST ?? '127.0.0.1') !== '127.0.0.1') {
-    throw new Error('CRUD local recusado: HOST deve ser 127.0.0.1.');
-  }
-} else if (!['dev-aplicacao', 'validacao-crud'].includes(neonBranch)) {
-  throw new Error('Conexão recusada: branch não permitida para este ambiente.');
-}
-
-if (!connectionString || connectionString.trim().length === 0) {
-  throw new Error('Conexão recusada: DATABASE_URL não está configurada.');
-}
 
 const auth0Issuer = normalizeAuthIssuer(process.env.AUTH0_ISSUER_BASE_URL);
 const auth0Audience = process.env.AUTH0_AUDIENCE?.trim();
@@ -89,12 +56,19 @@ export const validationPreviewCrudEnabled = isRenderValidationPreviewConfigurati
   allowedSubjects: auth0AllowedSubjects,
 });
 
-if (validationPreviewCrudRequested && !validationPreviewCrudEnabled) {
-  throw new Error('Preview de validação recusado: serviço Render, branch de código, endpoint, banco, SSL ou Auth0 não corresponde à configuração autorizada.');
-}
+export const databaseEnvironmentMode = resolveDatabaseEnvironmentMode({
+  nodeEnv,
+  neonBranch,
+  host: process.env.HOST,
+  localCrudEnabled,
+  previewCrudRequested: validationPreviewCrudRequested,
+  previewConfigurationValid: validationPreviewCrudEnabled,
+  renderServiceName: process.env.RENDER_SERVICE_NAME,
+  renderGitBranch: process.env.RENDER_GIT_BRANCH,
+});
 
-if (nodeEnv === 'production' && neonBranch === 'validacao-crud-v2' && !validationPreviewCrudEnabled) {
-  throw new Error('Conexão recusada: validacao-crud-v2 só pode ser usada pelo serviço Preview explicitamente autorizado.');
+if (!connectionString || connectionString.trim().length === 0) {
+  throw new Error('Conexão recusada: DATABASE_URL não está configurada.');
 }
 
 let productionCrudDatabaseReady = false;

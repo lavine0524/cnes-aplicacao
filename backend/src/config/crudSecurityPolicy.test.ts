@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   isLocalValidationConnectionUrlValid,
   isProductionCrudConfigurationValid,
+  resolveDatabaseEnvironmentMode,
   isRenderValidationPreviewConfigurationValid,
   type RenderValidationPreviewSettings,
   type ProductionCrudSettings,
@@ -138,4 +139,86 @@ test('recusa Preview sem Auth0 completo e allowlist', () => {
   assert.equal(isRenderValidationPreviewConfigurationValid({ ...validPreviewSettings, authAudience: '' }), false);
   assert.equal(isRenderValidationPreviewConfigurationValid({ ...validPreviewSettings, allowedSubjects: [] }), false);
   assert.equal(isRenderValidationPreviewConfigurationValid({ ...validPreviewSettings, allowedSubjects: [' '] }), false);
+});
+
+test('seleciona Preview antes da regra de produção quando o serviço Preview está identificado', () => {
+  assert.equal(resolveDatabaseEnvironmentMode({
+    nodeEnv: 'production',
+    neonBranch: 'validacao-crud-v2',
+    localCrudEnabled: false,
+    previewCrudRequested: true,
+    previewConfigurationValid: isRenderValidationPreviewConfigurationValid(validPreviewSettings),
+    renderServiceName: 'cnes-aplicacao-api-preview',
+    renderGitBranch: 'publicacao-auth0-crud',
+  }), 'render-preview');
+});
+
+test('não cai na mensagem de produção quando um Preview reconhecido está incompleto', () => {
+  assert.throws(() => resolveDatabaseEnvironmentMode({
+    nodeEnv: 'production',
+    neonBranch: 'validacao-crud-v2',
+    localCrudEnabled: false,
+    previewCrudRequested: false,
+    previewConfigurationValid: false,
+    renderServiceName: 'cnes-aplicacao-api-preview',
+    renderGitBranch: 'publicacao-auth0-crud',
+  }), /Preview de validação recusado/);
+});
+
+test('mantém produção restrita a dev-aplicacao e recusa validacao-crud-v2 sem Preview completo', () => {
+  assert.equal(resolveDatabaseEnvironmentMode({
+    nodeEnv: 'production',
+    neonBranch: 'dev-aplicacao',
+    localCrudEnabled: false,
+    previewCrudRequested: false,
+    previewConfigurationValid: false,
+  }), 'production');
+  assert.throws(() => resolveDatabaseEnvironmentMode({
+    nodeEnv: 'production',
+    neonBranch: 'validacao-crud-v2',
+    localCrudEnabled: false,
+    previewCrudRequested: false,
+    previewConfigurationValid: false,
+  }), /produção só pode usar a branch dev-aplicacao/);
+  assert.throws(() => resolveDatabaseEnvironmentMode({
+    nodeEnv: 'production',
+    neonBranch: 'dev-aplicacao',
+    localCrudEnabled: false,
+    previewCrudRequested: true,
+    previewConfigurationValid: false,
+  }), /Preview de validação recusado/);
+});
+
+test('preserva as restrições do modo local e a leitura sem CRUD', () => {
+  assert.equal(resolveDatabaseEnvironmentMode({
+    nodeEnv: 'development',
+    neonBranch: 'validacao-crud-v2',
+    host: '127.0.0.1',
+    localCrudEnabled: true,
+    previewCrudRequested: false,
+    previewConfigurationValid: false,
+  }), 'local');
+  assert.throws(() => resolveDatabaseEnvironmentMode({
+    nodeEnv: 'production',
+    neonBranch: 'validacao-crud-v2',
+    host: '0.0.0.0',
+    localCrudEnabled: true,
+    previewCrudRequested: false,
+    previewConfigurationValid: false,
+  }), /CRUD local recusado em produção/);
+  assert.throws(() => resolveDatabaseEnvironmentMode({
+    nodeEnv: 'development',
+    neonBranch: 'validacao-crud-v2',
+    host: '0.0.0.0',
+    localCrudEnabled: true,
+    previewCrudRequested: false,
+    previewConfigurationValid: false,
+  }), /HOST deve ser 127.0.0.1/);
+  assert.equal(resolveDatabaseEnvironmentMode({
+    nodeEnv: 'development',
+    neonBranch: 'dev-aplicacao',
+    localCrudEnabled: false,
+    previewCrudRequested: false,
+    previewConfigurationValid: false,
+  }), 'read-only');
 });

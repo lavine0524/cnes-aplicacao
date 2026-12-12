@@ -26,6 +26,76 @@ export interface RenderValidationPreviewSettings {
   allowedSubjects: readonly string[];
 }
 
+export interface DatabaseEnvironmentSettings {
+  nodeEnv?: string;
+  neonBranch: string;
+  host?: string;
+  localCrudEnabled: boolean;
+  previewCrudRequested: boolean;
+  previewConfigurationValid: boolean;
+  renderServiceName?: string;
+  renderGitBranch?: string;
+}
+
+export type DatabaseEnvironmentMode = 'render-preview' | 'production' | 'local' | 'read-only';
+
+/** Identifies Preview candidates before applying the strict full Preview validation. */
+export function isRenderValidationPreviewCandidate(
+  settings: Pick<DatabaseEnvironmentSettings, 'previewCrudRequested' | 'renderServiceName' | 'renderGitBranch'>,
+): boolean {
+  return settings.previewCrudRequested
+    || settings.renderServiceName === 'cnes-aplicacao-api-preview'
+    || settings.renderGitBranch === 'publicacao-auth0-crud';
+}
+
+/**
+ * Resolves the startup branch before opening the pool. A candidate Preview must
+ * pass the complete Preview policy; production otherwise remains dev-aplicacao-only.
+ */
+export function resolveDatabaseEnvironmentMode(
+  settings: DatabaseEnvironmentSettings,
+): DatabaseEnvironmentMode {
+  const previewCandidate = isRenderValidationPreviewCandidate(settings);
+
+  if (settings.nodeEnv === 'production') {
+    if (settings.localCrudEnabled) {
+      throw new Error('CRUD local recusado em produção.');
+    }
+    if (previewCandidate) {
+      if (!settings.previewConfigurationValid) {
+        throw new Error('Preview de validação recusado: serviço Render, branch, endpoint, banco, SSL ou Auth0 não corresponde à configuração autorizada.');
+      }
+      return 'render-preview';
+    }
+    if (settings.neonBranch !== 'dev-aplicacao') {
+      throw new Error('Conexão recusada: produção só pode usar a branch dev-aplicacao.');
+    }
+    return 'production';
+  }
+
+  if (previewCandidate) {
+    throw new Error('Preview de validação recusado: só pode ser usado em produção no serviço Render Preview autorizado.');
+  }
+
+  if (settings.localCrudEnabled) {
+    if (settings.nodeEnv !== 'development') {
+      throw new Error('CRUD local recusado: NODE_ENV deve ser development.');
+    }
+    if (settings.neonBranch !== 'validacao-crud-v2') {
+      throw new Error('CRUD local recusado: NEON_BRANCH deve ser validacao-crud-v2.');
+    }
+    if ((settings.host ?? '127.0.0.1') !== '127.0.0.1') {
+      throw new Error('CRUD local recusado: HOST deve ser 127.0.0.1.');
+    }
+    return 'local';
+  }
+
+  if (!['dev-aplicacao', 'validacao-crud'].includes(settings.neonBranch)) {
+    throw new Error('Conexão recusada: branch não permitida para este ambiente.');
+  }
+  return 'read-only';
+}
+
 export function normalizeAuthIssuer(value: string | undefined): string | undefined {
   if (!value?.trim()) return undefined;
   try {
