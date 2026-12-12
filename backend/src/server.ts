@@ -2,11 +2,15 @@ import app from './app';
 import {
   assertLocalCrudDatabaseIdentity,
   assertProductionCrudDatabaseIdentity,
+  assertValidationPreviewCrudDatabaseIdentity,
   localCrudEnabled,
   pool,
   markProductionCrudDatabaseReady,
+  markValidationPreviewCrudDatabaseReady,
   productionCrudConfigurationWarning,
   productionCrudEnabled,
+  validationPreviewCrudConfigurationWarning,
+  validationPreviewCrudEnabled,
 } from './config/database';
 
 const host = process.env.HOST ?? '127.0.0.1';
@@ -20,6 +24,9 @@ async function startServer(): Promise<void> {
   if (productionCrudConfigurationWarning) {
     console.warn(productionCrudConfigurationWarning);
   }
+  if (validationPreviewCrudConfigurationWarning) {
+    console.warn(validationPreviewCrudConfigurationWarning);
+  }
 
   if (localCrudEnabled) {
     try {
@@ -32,10 +39,15 @@ async function startServer(): Promise<void> {
     }
   }
 
-  if (productionCrudEnabled) {
+  if (productionCrudEnabled || validationPreviewCrudEnabled) {
     try {
-      await assertProductionCrudDatabaseIdentity();
-      markProductionCrudDatabaseReady();
+      if (productionCrudEnabled) {
+        await assertProductionCrudDatabaseIdentity();
+        markProductionCrudDatabaseReady();
+      } else {
+        await assertValidationPreviewCrudDatabaseIdentity();
+        markValidationPreviewCrudDatabaseReady();
+      }
     } catch {
       // Mantém dashboard/GET no ar, mas a barreira dinâmica recusa toda mutação.
       console.warn('Preflight de escrita falhou; o backend seguirá somente leitura.');

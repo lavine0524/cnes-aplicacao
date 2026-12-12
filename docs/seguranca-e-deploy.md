@@ -19,6 +19,14 @@ O limite de mutações usa memória do processo do Render. Se o serviço tiver m
 
 O modo local segue independente: `ENABLE_LOCAL_CNES_CRUD=true` exige `NODE_ENV=development`, `HOST=127.0.0.1`, `NEON_BRANCH=validacao-crud-v2`, endpoint de validação no hostname real, URL para `bd-cnes-datasus`, `current_user=cnes_backend` e `current_database()=bd-cnes-datasus`. Não usa Auth0, pois deve permanecer preso ao loopback local. Nunca use essa flag em Render.
 
+### Render Preview de validação
+
+O Preview é um modo separado do CRUD local e do CRUD de produção real. Ele só é aceito em `NODE_ENV=production` quando o Render informa simultaneamente `RENDER=true`, `RENDER_SERVICE_NAME=cnes-aplicacao-api-preview`, `RENDER_GIT_BRANCH=publicacao-auth0-crud` e `RENDER_GIT_REPO_SLUG=lavine0524/cnes-aplicacao`. Também exige `HOST=0.0.0.0`, `NEON_BRANCH=validacao-crud-v2`, `ENABLE_RENDER_PREVIEW_CNES_CRUD=true` e `ENABLE_PRODUCTION_CNES_CRUD=false` explícito. `ENABLE_LOCAL_CNES_CRUD` permanece false.
+
+Configure exclusivamente no serviço Render Preview: `ENABLE_RENDER_PREVIEW_CNES_CRUD=true`, `NEON_PREVIEW_ENDPOINT_ID` com o ID confirmado no Neon, `NEON_BRANCH=validacao-crud-v2`, `DATABASE_URL` da branch de validação usando `cnes_backend`, `HOST=0.0.0.0`, `NODE_ENV=production`, `ENABLE_PRODUCTION_CNES_CRUD=false`, `ENABLE_LOCAL_CNES_CRUD=false`, `AUTH0_ISSUER_BASE_URL`, `AUTH0_AUDIENCE`, `AUTH0_ALLOWED_SUBJECTS` e `CORS_ALLOWED_ORIGINS` com a origem exata do frontend autorizado para o Preview. As variáveis automáticas `RENDER`, `RENDER_SERVICE_NAME`, `RENDER_GIT_BRANCH` e `RENDER_GIT_REPO_SLUG` não devem ser copiadas manualmente.
+
+A configuração recusa outros nomes de serviço, repositório ou branch de código; exige que o endpoint ID configurado corresponda ao hostname Neon da URL, banco `bd-cnes-datasus`, usuário `cnes_backend` e `sslmode` seguro. O pool também exige TLS com validação de certificado. Antes de configurar o serviço, confirme no painel Neon que o endpoint ID é realmente da branch `validacao-crud-v2`; a aplicação valida o hostname e a configuração do serviço, mas PostgreSQL não revela o nome da branch. O preflight read-only de identidade e privilégios executa antes de habilitar as rotas. Se ele falhar, o serviço inicia somente leitura. No Preview, mutações passam pela mesma validação JWT/Auth0 e allowlist de `sub` que o serviço publicado.
+
 ### Site publicado
 
 O Render mantém escrita desligada até `ENABLE_PRODUCTION_CNES_CRUD=true`. O código só reconhece o modo se todas as configurações estiverem completas e válidas:

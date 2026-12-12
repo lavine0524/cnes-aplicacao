@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import {
   isLocalValidationConnectionUrlValid,
   isProductionCrudConfigurationValid,
+  isRenderValidationPreviewConfigurationValid,
   normalizeAuthIssuer,
 } from './crudSecurityPolicy';
 
@@ -14,15 +15,25 @@ const nodeEnv = process.env.NODE_ENV;
 const neonBranch = process.env.NEON_BRANCH ?? '';
 export const localCrudEnabled = process.env.ENABLE_LOCAL_CNES_CRUD === 'true';
 const productionCrudRequested = process.env.ENABLE_PRODUCTION_CNES_CRUD === 'true';
+const validationPreviewCrudRequested = process.env.ENABLE_RENDER_PREVIEW_CNES_CRUD === 'true';
 const connectionString = process.env.DATABASE_URL;
 
 if (nodeEnv === 'production') {
   if (localCrudEnabled) {
     throw new Error('CRUD local recusado em produção.');
   }
-  if (neonBranch !== 'dev-aplicacao') {
+  if (validationPreviewCrudRequested) {
+    if (productionCrudRequested) {
+      throw new Error('Preview de validação recusado: ENABLE_PRODUCTION_CNES_CRUD deve permanecer false.');
+    }
+    if (neonBranch !== 'validacao-crud-v2') {
+      throw new Error('Preview de validação recusado: NEON_BRANCH deve ser validacao-crud-v2.');
+    }
+  } else if (neonBranch !== 'dev-aplicacao') {
     throw new Error('Conexão recusada: produção só pode usar a branch dev-aplicacao.');
   }
+} else if (validationPreviewCrudRequested) {
+  throw new Error('Preview de validação recusado: ENABLE_RENDER_PREVIEW_CNES_CRUD só pode ser usado em produção no Render Preview autorizado.');
 } else if (localCrudEnabled) {
   if (nodeEnv !== 'development') {
     throw new Error('CRUD local recusado: NODE_ENV deve ser development.');
@@ -48,6 +59,7 @@ const auth0AllowedSubjects = (process.env.AUTH0_ALLOWED_SUBJECTS ?? '')
   .map((subject) => subject.trim())
   .filter(Boolean);
 const productionEndpointId = process.env.NEON_APPLICATION_ENDPOINT_ID;
+const previewEndpointId = process.env.NEON_PREVIEW_ENDPOINT_ID;
 
 export const productionCrudEnabled = isProductionCrudConfigurationValid({
   nodeEnv,
@@ -60,19 +72,55 @@ export const productionCrudEnabled = isProductionCrudConfigurationValid({
   allowedSubjects: auth0AllowedSubjects,
 });
 
+export const validationPreviewCrudEnabled = isRenderValidationPreviewConfigurationValid({
+  nodeEnv,
+  host: process.env.HOST,
+  enabled: process.env.ENABLE_RENDER_PREVIEW_CNES_CRUD,
+  productionCrudEnabled: process.env.ENABLE_PRODUCTION_CNES_CRUD,
+  neonBranch,
+  render: process.env.RENDER,
+  renderServiceName: process.env.RENDER_SERVICE_NAME,
+  renderGitBranch: process.env.RENDER_GIT_BRANCH,
+  renderGitRepoSlug: process.env.RENDER_GIT_REPO_SLUG,
+  endpointId: previewEndpointId,
+  databaseUrl: connectionString,
+  authIssuer: process.env.AUTH0_ISSUER_BASE_URL,
+  authAudience: auth0Audience,
+  allowedSubjects: auth0AllowedSubjects,
+});
+
+if (validationPreviewCrudRequested && !validationPreviewCrudEnabled) {
+  throw new Error('Preview de validação recusado: serviço Render, branch de código, endpoint, banco, SSL ou Auth0 não corresponde à configuração autorizada.');
+}
+
+if (nodeEnv === 'production' && neonBranch === 'validacao-crud-v2' && !validationPreviewCrudEnabled) {
+  throw new Error('Conexão recusada: validacao-crud-v2 só pode ser usada pelo serviço Preview explicitamente autorizado.');
+}
+
 let productionCrudDatabaseReady = false;
+let validationPreviewCrudDatabaseReady = false;
 
 /** Escreve somente após o preflight vivo do banco, sem suspender as rotas GET. */
 export function isCrudEnabled(): boolean {
-  return localCrudEnabled || (productionCrudEnabled && productionCrudDatabaseReady);
+  return localCrudEnabled
+    || (productionCrudEnabled && productionCrudDatabaseReady)
+    || (validationPreviewCrudEnabled && validationPreviewCrudDatabaseReady);
 }
 
 export function markProductionCrudDatabaseReady(): void {
   if (productionCrudEnabled) productionCrudDatabaseReady = true;
 }
 
+export function markValidationPreviewCrudDatabaseReady(): void {
+  if (validationPreviewCrudEnabled) validationPreviewCrudDatabaseReady = true;
+}
+
 export const productionCrudConfigurationWarning = productionCrudRequested && !productionCrudEnabled
   ? 'CRUD de produção solicitado, mas a configuração de autenticação, branch ou endpoint não foi validada. Escrita permanece desativada.'
+  : undefined;
+
+export const validationPreviewCrudConfigurationWarning = validationPreviewCrudRequested && !validationPreviewCrudEnabled
+  ? 'CRUD do Preview de validação solicitado, mas sua configuração não foi validada. Escrita permanece desativada.'
   : undefined;
 
 export const auth0ApiConfiguration = auth0Issuer && auth0Audience && auth0AllowedSubjects.length > 0
@@ -83,7 +131,7 @@ export const auth0ApiConfiguration = auth0Issuer && auth0Audience && auth0Allowe
     }
   : undefined;
 
-export const productionCrudAuthConfiguration = productionCrudEnabled
+export const crudAuthConfiguration = productionCrudEnabled || validationPreviewCrudEnabled
   ? auth0ApiConfiguration
   : undefined;
 
@@ -128,8 +176,8 @@ export async function assertLocalCrudDatabaseIdentity(): Promise<void> {
 }
 
 /** Confirma a identidade e o privilégio mínimo antes de abrir CRUD de produção. */
-export async function assertProductionCrudDatabaseIdentity(): Promise<void> {
-  if (!productionCrudEnabled) return;
+async function assertSecureCrudDatabaseIdentity(enabled: boolean, mode: 'produção' | 'Preview'): Promise<void> {
+  if (!enabled) return;
 
   const result = await pool.query<{
     currentUser: string;
@@ -411,6 +459,14 @@ export async function assertProductionCrudDatabaseIdentity(): Promise<void> {
     || identity.snapshotsBlocked !== true
     || identity.executorPrivilegesValid !== true
   ) {
-    throw new Error('CRUD de produção recusado: a identidade ou os privilégios efetivos do PostgreSQL não correspondem à política autorizada.');
+    throw new Error(`CRUD de ${mode} recusado: a identidade ou os privilégios efetivos do PostgreSQL não correspondem à política autorizada.`);
   }
+}
+
+export function assertProductionCrudDatabaseIdentity(): Promise<void> {
+  return assertSecureCrudDatabaseIdentity(productionCrudEnabled, 'produção');
+}
+
+export function assertValidationPreviewCrudDatabaseIdentity(): Promise<void> {
+  return assertSecureCrudDatabaseIdentity(validationPreviewCrudEnabled, 'Preview');
 }

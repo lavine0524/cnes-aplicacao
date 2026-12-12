@@ -2,8 +2,9 @@
 import {
   isCrudEnabled,
   pool,
-  productionCrudAuthConfiguration,
+  crudAuthConfiguration,
   productionCrudEnabled,
+  validationPreviewCrudEnabled,
 } from '../../config/database';
 import { createEstabelecimentosCrudRouter } from './crudRoutes';
 import { createAuth0CrudAuthorization } from '../../middleware/crudAuthorization';
@@ -16,8 +17,8 @@ import {
 } from '../shared/queryParams';
 
 const router = Router();
-const productionAuthorization = productionCrudAuthConfiguration
-  ? createAuth0CrudAuthorization(productionCrudAuthConfiguration)
+const remoteCrudAuthorization = crudAuthConfiguration
+  ? createAuth0CrudAuthorization(crudAuthConfiguration)
   : undefined;
 
 router.get('/', async (request, response) => {
@@ -112,7 +113,7 @@ router.get('/', async (request, response) => {
 router.use(createEstabelecimentosCrudRouter(
   pool.query.bind(pool),
   isCrudEnabled,
-  productionCrudEnabled ? productionAuthorization : undefined,
+  productionCrudEnabled || validationPreviewCrudEnabled ? remoteCrudAuthorization : undefined,
 ));
 
 export default router;

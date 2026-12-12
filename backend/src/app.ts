@@ -4,6 +4,7 @@ import {
   isCrudEnabled,
   localCrudEnabled,
   productionCrudEnabled,
+  validationPreviewCrudEnabled,
 } from './config/database';
 import competenciasRouter from './modules/competencias/routes';
 import dashboardRouter from './modules/dashboard/routes';
@@ -37,7 +38,7 @@ if (allowedOrigins.has('*')) {
   throw new Error('CORS_ALLOWED_ORIGINS deve conter origens explícitas, sem wildcard.');
 }
 
-const writeMethodsConfigured = localCrudEnabled || productionCrudEnabled;
+const writeMethodsConfigured = localCrudEnabled || productionCrudEnabled || validationPreviewCrudEnabled;
 const authorizationHeadersConfigured = writeMethodsConfigured || Boolean(auth0ApiConfiguration);
 const allowedMethods = writeMethodsConfigured
   ? 'GET, POST, PUT, DELETE, OPTIONS'
@@ -96,7 +97,7 @@ app.use('/api/dashboard', dashboardRouter);
 if (auth0ApiConfiguration) {
   app.use('/api/auth', createAuthStatusRouter(
     auth0ApiConfiguration,
-    () => productionCrudEnabled && isCrudEnabled(),
+    () => (productionCrudEnabled || validationPreviewCrudEnabled) && isCrudEnabled(),
   ));
 }
 app.use('/api', databaseHealthRouter);
