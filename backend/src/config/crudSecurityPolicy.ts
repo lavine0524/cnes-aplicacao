@@ -39,12 +39,17 @@ export interface DatabaseEnvironmentSettings {
 
 export type DatabaseEnvironmentMode = 'render-preview' | 'production' | 'local' | 'read-only';
 
+function isAuthorizedRenderPreviewService(serviceName?: string): boolean {
+  return serviceName === 'cnes-aplicacao-api-preview'
+    || serviceName === 'cnes-aplicacao-api-preview-qdmd';
+}
+
 /** Identifies Preview candidates before applying the strict full Preview validation. */
 export function isRenderValidationPreviewCandidate(
   settings: Pick<DatabaseEnvironmentSettings, 'previewCrudRequested' | 'renderServiceName' | 'renderGitBranch'>,
 ): boolean {
   return settings.previewCrudRequested
-    || settings.renderServiceName === 'cnes-aplicacao-api-preview'
+    || isAuthorizedRenderPreviewService(settings.renderServiceName)
     || settings.renderGitBranch === 'publicacao-auth0-crud';
 }
 
@@ -199,7 +204,7 @@ export function isRenderValidationPreviewConfigurationValid(
     || settings.productionCrudEnabled !== 'false'
     || settings.neonBranch !== 'validacao-crud-v2'
     || settings.render !== 'true'
-    || settings.renderServiceName !== 'cnes-aplicacao-api-preview'
+    || !isAuthorizedRenderPreviewService(settings.renderServiceName)
     || settings.renderGitBranch !== 'publicacao-auth0-crud'
     || settings.renderGitRepoSlug?.toLowerCase() !== 'lavine0524/cnes-aplicacao'
     || !normalizeAuthIssuer(settings.authIssuer)
