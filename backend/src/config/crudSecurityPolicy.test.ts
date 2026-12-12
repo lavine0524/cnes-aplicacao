@@ -222,3 +222,53 @@ test('preserva as restrições do modo local e a leitura sem CRUD', () => {
     previewConfigurationValid: false,
   }), 'read-only');
 });
+
+test('autoriza o novo serviço Preview', () => {
+  const newSettings = {
+    ...validPreviewSettings,
+    renderServiceName: 'cnes-aplicacao-api-preview-qdmd',
+  };
+
+  assert.equal(
+    isRenderValidationPreviewConfigurationValid(newSettings),
+    true,
+  );
+
+  assert.equal(resolveDatabaseEnvironmentMode({
+    nodeEnv: 'production',
+    neonBranch: 'validacao-crud-v2',
+    localCrudEnabled: false,
+    previewCrudRequested: true,
+    previewConfigurationValid:
+      isRenderValidationPreviewConfigurationValid(newSettings),
+    renderServiceName: newSettings.renderServiceName,
+    renderGitBranch: 'publicacao-auth0-crud',
+  }), 'render-preview');
+});
+
+test('recusa serviços Preview não autorizados', () => {
+  for (const name of [
+    'cnes-aplicacao-api-preview-outro',
+    'cnes-aplicacao-api-preview-qdmd-extra',
+  ]) {
+    assert.equal(
+      isRenderValidationPreviewConfigurationValid({
+        ...validPreviewSettings,
+        renderServiceName: name,
+      }),
+      false,
+    );
+  }
+});
+
+test('recusa o novo Preview com configuração incompleta', () => {
+  assert.throws(() => resolveDatabaseEnvironmentMode({
+    nodeEnv: 'production',
+    neonBranch: 'dev-aplicacao',
+    localCrudEnabled: false,
+    previewCrudRequested: false,
+    previewConfigurationValid: false,
+    renderServiceName: 'cnes-aplicacao-api-preview-qdmd',
+    renderGitBranch: 'master',
+  }), /Preview de validação recusado/);
+});
