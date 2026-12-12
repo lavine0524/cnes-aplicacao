@@ -16,7 +16,19 @@ export interface RegistroMesLista {
   qtd_consultorio_clinica_indiferenciada_ambulatorial: number | null;
   qtd_consultorio_nao_medico_ambulatorial: number | null;
   qtd_consultorio_odontologia_ambulatorial: number | null;
+  gerenciado_pela_aplicacao: boolean | null;
 }
+
+export type RegistroMesQuantidades = Pick<RegistroMesLista,
+  | 'qtd_leito_cirurgico'
+  | 'qtd_leito_clinico'
+  | 'qtd_leito_complementar'
+  | 'qtd_consultorio_clinica_basica_ambulatorial'
+  | 'qtd_consultorio_clinica_especializada_ambulatorial'
+  | 'qtd_consultorio_clinica_indiferenciada_ambulatorial'
+  | 'qtd_consultorio_nao_medico_ambulatorial'
+  | 'qtd_consultorio_odontologia_ambulatorial'
+>;
 
 export interface RegistrosMesResponse {
   data: RegistroMesLista[];

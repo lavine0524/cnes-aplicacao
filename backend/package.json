@@ -7,11 +7,14 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "test": "npm run build && node --test dist/config/crudSecurityPolicy.test.js dist/modules/shared/crudContracts.test.js dist/modules/shared/crudAuthorization.test.js dist/modules/shared/postgresErrors.test.js dist/modules/estabelecimentos/crudRoutes.test.js dist/modules/registros-mes/crudRoutes.test.js"
   },
   "dependencies": {
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-oauth2-jwt-bearer": "^1.11.0",
+    "express-rate-limit": "^8.7.6",
     "pg": "^8.23.1"
   },
   "devDependencies": {

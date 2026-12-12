@@ -4,13 +4,13 @@
 
 ```text
 Navegador (React)
-    │ apiGet('/api/...')
+    │ GET público; mutações com bearer Auth0
     ▼
 Desenvolvimento: Vite proxy ──► Express em 127.0.0.1:3000; produção: Vercel ── VITE_API_URL ──► Express no Render
                                                 │ routers por módulo
                                                 ▼
                                       pool centralizado (pg)
-                                                │ SELECT parametrizados
+                                                │ SELECT/consultas de função parametrizadas
                                                 ▼
                                  PostgreSQL Neon: dev-aplicacao
 ```
@@ -21,7 +21,8 @@ Desenvolvimento: Vite proxy ──► Express em 127.0.0.1:3000; produção: Ver
 - `src/components/AppShell.tsx` e `Sidebar.tsx` exibem cabeçalho, menu e navegação adaptada ao menu móvel.
 - `src/pages/` contém as páginas do Dashboard, Estabelecimentos, Registros Mensais e Comparação.
 - `src/components/` guarda cartões e gráficos reutilizáveis. Os componentes de gráficos carregam com `React.lazy` nas páginas que usam Recharts.
-- `src/services/api.ts` centraliza requisições GET, usa `/api` no desenvolvimento e a origem `VITE_API_URL` no build de produção.
+- `src/services/api.ts` centraliza GET e mutações, usa `/api` no desenvolvimento e a origem `VITE_API_URL` no build de produção; access tokens acompanham somente mutações.
+- `src/auth/AuthProvider.tsx` integra a SPA ao Auth0 com PKCE e cache em memória.
 - `src/types/` define os formatos esperados das respostas da API.
 - `src/styles/global.css` contém o tema e breakpoints de layout.
 
@@ -31,7 +32,9 @@ Desenvolvimento: Vite proxy ──► Express em 127.0.0.1:3000; produção: Ver
 
 - `src/server.ts` valida `PORT`; o host é configurado por `HOST` e usa `127.0.0.1` por padrão local.
 - `src/app.ts` configura JSON e monta os routers sob `/api`.
-- `src/config/database.ts` carrega `backend/.env` a partir do diretório de trabalho, valida `NEON_BRANCH === 'dev-aplicacao'`, exige `DATABASE_URL` e cria o `Pool` SSL do pacote `pg`.
+- `src/config/database.ts` carrega `backend/.env` a partir do diretório de trabalho, cria o pool SSL e mantém modos de escrita separados: local de validação e produção, esta última desligada por padrão e condicionada a branch, endpoint, usuário, banco e grants mínimos.
+- `src/middleware/crudAuthorization.ts` valida bearer JWT Auth0 (RS256, issuer e audience), autoriza uma allowlist de `sub` e limita mutações por usuário.
+- `src/config/crudSecurityPolicy.ts` valida estaticamente a configuração exigida pelo modo CRUD de produção sem conectar ao banco.
 - `src/modules/` separa rotas por domínio. `dashboard/service.ts` contém as agregações; os outros módulos consultam listagens e referências.
 - `src/modules/shared/queryParams.ts` valida os parâmetros e converte erros de validação em HTTP 400.
 
@@ -44,7 +47,7 @@ O arquivo `.env` é carregado por `process.cwd()`. Por isso, inicie o backend co
 1. A página carrega parâmetros e/ou competências por `apiGet`.
 2. A página mantém os filtros no estado React e cria uma query string com `URLSearchParams`.
 3. Em desenvolvimento, o navegador solicita `/api/...` à origem do Vite e o proxy encaminha a requisição para `VITE_API_URL`.
-4. Express valida os parâmetros, chama o router responsável e o router executa consultas parametrizadas pelo pool.
+4. Para mutações, Express exige o bearer token Auth0 e o `sub` autorizado antes de validar o payload.
 5. A API responde JSON; a interface mostra carregamento, dados, erro ou resultado vazio conforme o caso.
 
 Os dados de estabelecimento retornados ao navegador omitem `cpf_cnpj`. Os campos de identificador CNES e município são convertidos para texto nas consultas quando necessário e tipados como `string` na interface.
@@ -79,14 +82,15 @@ A rota aceita 2 a 249 IDs positivos e únicos. O serviço busca cada ID separada
 
 As listagens executam consulta de contagem e consulta dos dados com `LIMIT`/`OFFSET` parametrizados. O `pageSize` padrão é 20 e o máximo é 100. A rota mensal filtra `id_data` ou o par `ano`/`mes`, além de CNES (prefixo), município e UF. Cada linha continua no contexto de seu `id_data`; nenhuma soma entre meses ocorre na listagem.
 
-## Contratos HTTP existentes
+## Contratos HTTP
 
-Todos os caminhos abaixo têm prefixo `/api` e são somente GET:
+Todos os caminhos abaixo têm prefixo `/api`. GET permanece público; as mutações ficam registradas, mas respondem 404 enquanto o modo de escrita não estiver validado e habilitado.
 
 | Rota | Resposta / parâmetros aceitos |
 |---|---|
 | `/health` | `200 { status: "ok" }`, sem consulta ao banco. |
-| `/db-health` | `200 { status: "ok", database: "connected" }` após `SELECT 1`, ou `503 { status: "error", database: "unavailable" }`. |
+| `/db-health` | Endpoint de diagnóstico temporário, disponível somente se explicitamente habilitado fora de produção; retorna status e dados de conexão não secretos. |
+| `/auth/session` | Quando Auth0 está configurado, valida bearer token e retorna somente `authenticated` e `authorized`; não expõe o `sub`. |
 | `/localizacoes` | `{ data, total }`; filtros opcionais `municipio` e `uf`. |
 | `/tipos-unidade` | `{ data, total }`. |
 | `/competencias` | `{ data, total }`, mais recente primeiro. |
@@ -94,18 +98,25 @@ Todos os caminhos abaixo têm prefixo `/api` e são somente GET:
 | `/registros-mes` | `{ data, pagination }`; filtros `page`, `pageSize`, `id_data` ou `ano`+`mes`, `cnes`, `municipio`, `uf`. |
 | `/dashboard` | `{ competencia, indicadores }`; `id_data` opcional. |
 | `/dashboard/comparacao` | `{ data: [{ competencia, indicadores }, ...] }`; query `competencias=id1,id2,...`. |
+| `POST /estabelecimentos` | Cria chamando `cnes_app.api_criar_estabelecimento($1::jsonb)`. |
+| `PUT /estabelecimentos/:cnes` | Atualiza com estado esperado e novos valores, chamando a função SQL correspondente. |
+| `DELETE /estabelecimentos/:cnes` | Exclui somente registro gerenciado, com estado esperado e confirmação no frontend. |
+| `POST /registros-mes` | Cria chamando `cnes_app.api_criar_registro_mes($1::jsonb)`. |
+| `PUT /registros-mes/:cnes/:id_data` | Atualiza a chave composta, comparando estado esperado. |
+| `DELETE /registros-mes/:cnes/:id_data` | Exclui a chave composta somente se gerenciada e estado esperado corresponder. |
 
 `cnes` e códigos municipais devem ser enviados como texto e aceitam apenas dígitos; UF aceita duas letras. Tamanho de página acima de 100, pares de competência incompletos, IDs inválidos, IDs repetidos e parâmetros não reconhecidos são rejeitados. A implementação atual não contém handlers POST, PUT, PATCH ou DELETE.
 
 ## Segurança e limites operacionais
 
-- O guard da branch é executado durante a importação do módulo de banco e antes de construir o pool. Apenas `NEON_BRANCH=dev-aplicacao` permite o processo continuar.
+- O modo production CRUD exige flag explícita e configurações Auth0 completas, allowlist por `sub`, hostname contendo o endpoint ID autorizado, usuário `cnes_backend`, banco esperado `bd-cnes-datasus` e `NEON_BRANCH=dev-aplicacao`. O endpoint ID precisa ser confirmado no painel Neon como associado à branch; o nome configurado isoladamente não comprova a branch.
 - `DATABASE_URL` é lida somente de `backend/.env`; o código não contém connection string. `.env` e `.env.*` são ignorados pelo `.gitignore`, exceto os arquivos `.env.example`.
 - Os exemplos usam credenciais fictícias. O `backend/.env` da máquina deve receber a URL correta localmente, sem copiá-la para frontend, Git, mensagens ou logs.
-- Não há autenticação. Localmente, o backend usa loopback; no Render, `HOST=0.0.0.0` permite receber tráfego do serviço. CORS aceita apenas origens explícitas em `CORS_ALLOWED_ORIGINS`, mas CORS não autentica usuários nem restringe clientes HTTP diretos. URLs publicadas são públicas até que se configure proteção na plataforma.
-- Os endpoints presentes executam `SELECT`; `db-health` executa exclusivamente `SELECT 1`. Nenhum fluxo atual faz escrita no banco.
+- O modo local exige loopback e a identidade de banco validada; em Render a flag local é false. Para produção, o preflight de startup verifica `current_user`, `current_database()`, EXECUTE nas seis funções, SELECT nos dados públicos e marcadores e ausência de DML direto inclusive nas tabelas auxiliares e snapshots.
+- Auth0 verifica o token, e a allowlist de `sub` autoriza cada mutação. Sem cookie de sessão, as mutações usam bearer token explícito; CORS limita origens mas não substitui a autorização.
+- As mutações chamam exclusivamente as seis funções SQL; erros PostgreSQL são mapeados sem expor mensagens internas. O banco e as funções precisam ser auditados numa cópia isolada da branch antes de qualquer ativação.
 - O backend responde com mensagens genéricas em falhas de consulta e não registra detalhes do driver que poderiam conter dados de conexão.
 
 ## Execução e validação
 
-Para iniciar, consulte as instruções e comandos do README raiz. O fluxo validado para o backend é `npm.cmd run build` seguido de `npm.cmd start`; o script de desenvolvimento com `tsx watch` permanece no `package.json`, mas já apresentou `uv_os_get_passwd` neste ambiente. Não existe script automatizado de testes nos manifests; até agora, a validação é feita por builds TypeScript e smoke tests HTTP read-only.
+Para iniciar, consulte os comandos no README raiz. O backend possui testes unitários/mockados de contratos, autorização, política de configuração e rotas; não acessam o banco. Builds e testes de integração CRUD ainda devem ser executados antes de ativar a escrita. Consulte `docs/seguranca-e-deploy.md` para a sequência de validação isolada.

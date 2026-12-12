@@ -3,7 +3,7 @@ services:
     name: cnes-backend
     runtime: node
     rootDir: backend
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci && npm test
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
@@ -13,7 +13,19 @@ services:
         value: 0.0.0.0
       - key: NEON_BRANCH
         value: dev-aplicacao
+      - key: ENABLE_LOCAL_CNES_CRUD
+        value: "false"
+      - key: ENABLE_PRODUCTION_CNES_CRUD
+        value: "false"
       - key: DATABASE_URL
         sync: false
       - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: NEON_APPLICATION_ENDPOINT_ID
+        sync: false
+      - key: AUTH0_ISSUER_BASE_URL
+        sync: false
+      - key: AUTH0_AUDIENCE
+        sync: false
+      - key: AUTH0_ALLOWED_SUBJECTS
         sync: false

@@ -1,5 +1,12 @@
 ﻿import { Router } from 'express';
-import { pool } from '../../config/database';
+import {
+  isCrudEnabled,
+  pool,
+  productionCrudAuthConfiguration,
+  productionCrudEnabled,
+} from '../../config/database';
+import { createEstabelecimentosCrudRouter } from './crudRoutes';
+import { createAuth0CrudAuthorization } from '../../middleware/crudAuthorization';
 import {
   assertAllowedQueryKeys,
   optionalPositiveInteger,
@@ -9,6 +16,9 @@ import {
 } from '../shared/queryParams';
 
 const router = Router();
+const productionAuthorization = productionCrudAuthConfiguration
+  ? createAuth0CrudAuthorization(productionCrudAuthConfiguration)
+  : undefined;
 
 router.get('/', async (request, response) => {
   try {
@@ -40,6 +50,13 @@ router.get('/', async (request, response) => {
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const managedColumn = isCrudEnabled()
+      ? `EXISTS (
+           SELECT 1
+           FROM cnes_app.estabelecimentos_da_aplicacao ea
+           WHERE ea.id_estabelecimento_cnes = e.id_estabelecimento_cnes
+         ) AS gerenciado_pela_aplicacao`
+      : 'NULL::boolean AS gerenciado_pela_aplicacao';
     const countResult = await pool.query(
       `SELECT COUNT(*)::integer AS total
        FROM public.estabelecimento e
@@ -65,7 +82,8 @@ router.get('/', async (request, response) => {
          e.indicador_vinculo_sus,
          RTRIM(e.id_municipio) AS id_municipio,
          l.nome_municipio,
-         l.sigla_uf
+         l.sigla_uf,
+         ${managedColumn}
        FROM public.estabelecimento e
        INNER JOIN public.localizacao l ON l.id_municipio = e.id_municipio
        LEFT JOIN public.tipo_unidade t ON t.id_tipo_unidade = e.id_tipo_unidade
@@ -90,5 +108,11 @@ router.get('/', async (request, response) => {
     }
   }
 });
+
+router.use(createEstabelecimentosCrudRouter(
+  pool.query.bind(pool),
+  isCrudEnabled,
+  productionCrudEnabled ? productionAuthorization : undefined,
+));
 
 export default router;

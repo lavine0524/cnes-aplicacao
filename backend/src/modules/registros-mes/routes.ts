@@ -1,5 +1,12 @@
 import { Router } from 'express';
-import { pool } from '../../config/database';
+import {
+  isCrudEnabled,
+  pool,
+  productionCrudAuthConfiguration,
+  productionCrudEnabled,
+} from '../../config/database';
+import { createRegistrosMesCrudRouter } from './crudRoutes';
+import { createAuth0CrudAuthorization } from '../../middleware/crudAuthorization';
 import {
   assertAllowedQueryKeys,
   optionalPositiveInteger,
@@ -10,6 +17,9 @@ import {
 } from '../shared/queryParams';
 
 const router = Router();
+const productionAuthorization = productionCrudAuthConfiguration
+  ? createAuth0CrudAuthorization(productionCrudAuthConfiguration)
+  : undefined;
 
 router.get('/', async (request, response) => {
   try {
@@ -66,6 +76,14 @@ router.get('/', async (request, response) => {
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const managedColumn = isCrudEnabled()
+      ? `EXISTS (
+           SELECT 1
+           FROM cnes_app.registros_da_aplicacao ra
+           WHERE ra.id_estabelecimento_cnes = rm.id_estabelecimento_cnes
+             AND ra.id_data = rm.id_data
+         ) AS gerenciado_pela_aplicacao`
+      : 'NULL::boolean AS gerenciado_pela_aplicacao';
     const joins = `
       FROM public.registro_mes rm
       INNER JOIN public.estabelecimento e
@@ -103,7 +121,8 @@ router.get('/', async (request, response) => {
          rm.qtd_consultorio_clinica_especializada_ambulatorial,
          rm.qtd_consultorio_clinica_indiferenciada_ambulatorial,
          rm.qtd_consultorio_nao_medico_ambulatorial,
-         rm.qtd_consultorio_odontologia_ambulatorial
+         rm.qtd_consultorio_odontologia_ambulatorial,
+         ${managedColumn}
        ${joins}
        ${where}
        ORDER BY dc.ano DESC, dc.mes DESC, rm.id_estabelecimento_cnes
@@ -126,5 +145,11 @@ router.get('/', async (request, response) => {
     }
   }
 });
+
+router.use(createRegistrosMesCrudRouter(
+  pool.query.bind(pool),
+  isCrudEnabled,
+  productionCrudEnabled ? productionAuthorization : undefined,
+));
 
 export default router;
